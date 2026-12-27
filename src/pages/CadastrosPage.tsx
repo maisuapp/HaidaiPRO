@@ -6,6 +6,10 @@ import {
   Lock,
   Settings,
   Upload,
+  UserPlus,
+  Pencil,
+  UserX,
+  UserCheck,
 } from 'lucide-react';
 import { useHaidai } from '../store/useHaidaiStore';
 import {
@@ -15,7 +19,7 @@ import {
   type ParsedLocalRulesFile,
 } from '../domain/excel';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import type { HaidaiSnapshot } from '../types';
+import type { HaidaiSnapshot, Operator, GroupCode } from '../types';
 
 type Tab = 'import' | 'operators' | 'areas' | 'reductions' | 'security';
 
@@ -44,6 +48,73 @@ export function CadastrosPage() {
   const [importing, setImporting] = useState(false);
 
   const [newPin, setNewPin] = useState('');
+  const [operatorDraft, setOperatorDraft] = useState<Operator | null>(null);
+  const [showOperatorForm, setShowOperatorForm] = useState(false);
+  const [showInactiveOperators, setShowInactiveOperators] = useState(false);
+
+  const emptyOperator = (): Operator => ({
+    id: `op-${crypto.randomUUID()}`,
+    group: 'A',
+    name: '',
+    roleLabel: 'Operador',
+    roleType: 'OPERATOR',
+    canHsr8: false,
+    canMaisena: false,
+    only4m2p: false,
+    onlyHsr8AndMaisena: false,
+    canCoringa: true,
+    isTrainee: false,
+    active: true,
+  });
+
+  const saveOperator = async () => {
+    if (!operatorDraft || !snapshot) return;
+    const name = operatorDraft.name.trim();
+    if (!name) {
+      pushToast({ text: 'Informe o nome do operador.', tone: 'warning' });
+      return;
+    }
+    const duplicate = snapshot.config.operators.some(
+      (op) => op.id !== operatorDraft.id && op.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase(),
+    );
+    if (duplicate) {
+      pushToast({ text: 'Já existe um cadastro com esse nome.', tone: 'error' });
+      return;
+    }
+    const exists = snapshot.config.operators.some((op) => op.id === operatorDraft.id);
+    await updateConfig(
+      (prev) => ({
+        ...prev,
+        operators: exists
+          ? prev.operators.map((op) => op.id === operatorDraft.id ? { ...operatorDraft, name } : op)
+          : [...prev.operators, { ...operatorDraft, name }],
+      }),
+      exists ? `Cadastro atualizado: ${name}` : `Operador adicionado: ${name}`,
+    );
+    setOperatorDraft(null);
+    setShowOperatorForm(false);
+  };
+
+  const setOperatorFlag = (field: 'canHsr8' | 'canMaisena' | 'only4m2p' | 'onlyHsr8AndMaisena' | 'canCoringa' | 'isTrainee', value: boolean) => {
+    setOperatorDraft((prev) => prev ? { ...prev, [field]: value } : prev);
+  };
+
+  const toggleOperatorActive = async (operator: Operator) => {
+    const nextActive = !operator.active;
+    const confirmed = window.confirm(
+      nextActive
+        ? `Reativar ${operator.name}? O operador voltará a participar das próximas escalas.`
+        : `Inativar ${operator.name}? O histórico será preservado e ele deixará de participar das próximas escalas.`,
+    );
+    if (!confirmed) return;
+    await updateConfig(
+      (prev) => ({
+        ...prev,
+        operators: prev.operators.map((op) => op.id === operator.id ? { ...op, active: nextActive } : op),
+      }),
+      nextActive ? `Operador reativado: ${operator.name}` : `Operador inativado: ${operator.name}`,
+    );
+  };
 
   const handleRulesChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -220,59 +291,117 @@ export function CadastrosPage() {
 
       {/* OPERATORS TAB */}
       {tab === 'operators' && snapshot && (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-900 text-white">
-              <tr>
-                <th className="px-3 py-2">Grp</th>
-                <th className="px-3 py-2">Nome</th>
-                <th className="px-2 py-2 text-center">HSR8</th>
-                <th className="px-2 py-2 text-center">Maisena</th>
-                <th className="px-2 py-2 text-center">4m/2p</th>
-                <th className="px-2 py-2 text-center">Só HSR8</th>
-                <th className="px-2 py-2 text-center">Coringa</th>
-              </tr>
-            </thead>
-            <tbody>
-              {snapshot.config.operators.map((op) => {
-                const toggleFlag = (
-                  field: 'canHsr8' | 'canMaisena' | 'only4m2p' | 'onlyHsr8AndMaisena' | 'canCoringa',
-                ) =>
-                  void updateConfig(
-                    (prev) => ({
-                      ...prev,
-                      operators: prev.operators.map((o) =>
-                        o.id === op.id ? { ...o, [field]: !o[field] } : o,
-                      ),
-                    }),
-                    `Atualizado ${op.name}`,
-                  );
-                return (
-                  <tr key={op.id} className="border-b border-slate-200 dark:border-slate-800">
-                    <td className="px-3 py-2 font-bold">{op.group}</td>
-                    <td className="px-3 py-2">
-                      <div className="font-bold">{op.name}</div>
-                      <div className="text-[11px] text-slate-500">{op.roleLabel}</div>
-                    </td>
-                    {(['canHsr8', 'canMaisena', 'only4m2p', 'onlyHsr8AndMaisena', 'canCoringa'] as const).map(
-                      (field) => (
-                        <td key={field} className="px-2 py-2 text-center">
-                          <input
-                            type="checkbox"
-                            disabled={!online}
-                            checked={op[field]}
-                            onChange={() => toggleFlag(field)}
-                            className="h-5 w-5 accent-sky-600"
-                          />
+        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-extrabold">Gestão de operadores</h2>
+              <p className="text-xs text-slate-500">
+                {snapshot.config.operators.filter((op) => op.active && op.roleType === 'OPERATOR').length} operadores ativos
+                {' · '}
+                {snapshot.config.operators.filter((op) => !op.active && op.roleType === 'OPERATOR').length} inativos
+                {' · '}
+                Base operacional atual: 36 operadores
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={!online}
+              onClick={() => { setOperatorDraft(emptyOperator()); setShowOperatorForm(true); }}
+              className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"
+            >
+              <UserPlus className="h-4 w-4" /> Adicionar operador
+            </button>
+          </div>
+
+          {showOperatorForm && operatorDraft && (
+            <div className="space-y-3 rounded-xl border border-sky-200 bg-sky-50 p-4 dark:border-sky-900 dark:bg-slate-800">
+              <h3 className="font-bold">{snapshot.config.operators.some((op) => op.id === operatorDraft.id) ? 'Editar operador' : 'Novo operador'}</h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <label className="text-xs font-semibold">Nome
+                  <input value={operatorDraft.name} onChange={(e) => setOperatorDraft({ ...operatorDraft, name: e.target.value })} maxLength={80} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" />
+                </label>
+                <label className="text-xs font-semibold">Grupo 4×2
+                  <select value={operatorDraft.group as GroupCode} onChange={(e) => setOperatorDraft({ ...operatorDraft, group: e.target.value as GroupCode })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+                    <option value="A">Grupo A</option><option value="B">Grupo B</option><option value="C">Grupo C</option>
+                  </select>
+                </label>
+                <label className="text-xs font-semibold">Função
+                  <input value={operatorDraft.roleLabel} onChange={(e) => setOperatorDraft({ ...operatorDraft, roleLabel: e.target.value })} maxLength={60} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" />
+                </label>
+                <label className="text-xs font-semibold sm:col-span-2 lg:col-span-3">Observação operacional (sem dados médicos)
+                  <input value={operatorDraft.operationalNote ?? ''} onChange={(e) => setOperatorDraft({ ...operatorDraft, operationalNote: e.target.value })} maxLength={160} placeholder="Ex.: treinamento em andamento" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" />
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs">
+                {([
+                  ['canHsr8', 'Habilitado HSR8'],
+                  ['canMaisena', 'Habilitado Maisena'],
+                  ['only4m2p', 'Somente áreas 4m/2p'],
+                  ['onlyHsr8AndMaisena', 'Somente HSR8 / Maisena'],
+                  ['canCoringa', 'Pode ser Coringa'],
+                  ['isTrainee', 'Em treinamento'],
+                ] as const).map(([field, label]) => (
+                  <label key={field} className="flex items-center gap-2 font-semibold">
+                    <input type="checkbox" checked={operatorDraft[field]} onChange={(e) => setOperatorFlag(field, e.target.checked)} className="h-4 w-4 accent-sky-600" />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={!online} onClick={() => void saveOperator()} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">Salvar cadastro</button>
+                <button type="button" onClick={() => { setShowOperatorForm(false); setOperatorDraft(null); }} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">Cancelar</button>
+              </div>
+            </div>
+          )}
+
+          <label className="flex items-center gap-2 text-xs font-semibold">
+            <input type="checkbox" checked={showInactiveOperators} onChange={(e) => setShowInactiveOperators(e.target.checked)} className="h-4 w-4 accent-sky-600" />
+            Mostrar operadores inativos
+          </label>
+
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left text-xs">
+              <thead className="bg-slate-900 text-white">
+                <tr>
+                  <th className="px-3 py-2">Grupo</th><th className="px-3 py-2">Nome / função</th>
+                  <th className="px-2 py-2 text-center">HSR8</th><th className="px-2 py-2 text-center">Maisena</th>
+                  <th className="px-2 py-2 text-center">4m/2p</th><th className="px-2 py-2 text-center">Só HSR8</th>
+                  <th className="px-2 py-2 text-center">Coringa</th><th className="px-2 py-2 text-center">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {snapshot.config.operators
+                  .filter((op) => op.roleType === 'OPERATOR' && (showInactiveOperators || op.active))
+                  .sort((a, b) => String(a.group).localeCompare(String(b.group)) || a.name.localeCompare(b.name))
+                  .map((op) => {
+                    const toggleFlag = (field: 'canHsr8' | 'canMaisena' | 'only4m2p' | 'onlyHsr8AndMaisena' | 'canCoringa') =>
+                      void updateConfig(
+                        (prev) => ({ ...prev, operators: prev.operators.map((o) => o.id === op.id ? { ...o, [field]: !o[field] } : o) }),
+                        `Atualizado ${op.name}`,
+                      );
+                    return (
+                      <tr key={op.id} className={`border-b border-slate-200 dark:border-slate-800 ${op.active ? '' : 'opacity-60'}`}>
+                        <td className="px-3 py-2 font-bold">{op.group}</td>
+                        <td className="px-3 py-2"><div className="font-bold">{op.name}</div><div className="text-[11px] text-slate-500">{op.roleLabel}{op.operationalNote ? ` · ${op.operationalNote}` : ''}</div></td>
+                        {(['canHsr8', 'canMaisena', 'only4m2p', 'onlyHsr8AndMaisena', 'canCoringa'] as const).map((field) => (
+                          <td key={field} className="px-2 py-2 text-center"><input type="checkbox" disabled={!online || !op.active} checked={op[field]} onChange={() => toggleFlag(field)} className="h-5 w-5 accent-sky-600" /></td>
+                        ))}
+                        <td className="px-2 py-2">
+                          <div className="flex justify-center gap-2">
+                            <button type="button" disabled={!online} title="Editar" onClick={() => { setOperatorDraft({ ...op }); setShowOperatorForm(true); }} className="rounded-lg border border-slate-300 p-2 dark:border-slate-700"><Pencil className="h-4 w-4" /></button>
+                            <button type="button" disabled={!online} title={op.active ? 'Inativar (preserva histórico)' : 'Reativar'} onClick={() => void toggleOperatorActive(op)} className="rounded-lg border border-slate-300 p-2 dark:border-slate-700">{op.active ? <UserX className="h-4 w-4 text-rose-600" /> : <UserCheck className="h-4 w-4 text-emerald-600" />}</button>
+                          </div>
                         </td>
-                      ),
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[11px] text-slate-500">
+            A exclusão é lógica (inativação): preserva o histórico de escalas e auditoria. Operadores inativos não entram no rodízio nem no balanço. Ao adicionar um operador, revise e preencha as células das escalas mensais já abertas.
+          </p>
+        </section>
       )}
 
       {/* AREAS TAB */}
