@@ -1,0 +1,31 @@
+# Dados reais e regras locais (PROIBIDO versionar)
+dados/
+*.xlsx
+*.xls
+*.csv
+*.pdf
+*.local.*
+!vitest.local.config.ts
+*backup*.json
+haidai-backup*.json
+prompt_*.md
+*prompt*haidai*
+
+# Ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# Build e dependencias
+node_modules/
+dist/
+dist-ssr/
+coverage/
+*.tsbuildinfo
+*.log
+.DS_Store
+Thumbs.db
+
+# IDEs
+.vscode/
+.idea/
