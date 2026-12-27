@@ -23,6 +23,8 @@ on conflict (id) do nothing;
 
 revoke all on public.haidai_config from anon, authenticated, public;
 alter table public.haidai_config enable row level security;
+drop policy if exists "deny_all_config" on public.haidai_config;
+create policy "deny_all_config" on public.haidai_config for all to public using (false) with check (false);
 
 -- Helper em schema NÃO exposto pela API. SECURITY DEFINER só lê o e-mail de configuração.
 create schema if not exists private;
@@ -56,7 +58,7 @@ create table if not exists public.haidai_state (
 
 -- Escalas mensais.
 create table if not exists public.haidai_months (
-  month_key text primary key check (month_key ~ '^\\d{4}-\\d{2}$'),
+  month_key text primary key check (month_key ~ '^\d{4}-\d{2}$'),
   status text not null default 'RASCUNHO' check (status in ('RASCUNHO', 'PUBLICADO')),
   published_at timestamptz,
   published_by text,
@@ -69,7 +71,7 @@ create table if not exists public.haidai_months (
 -- Passagem de turno.
 create table if not exists public.haidai_handovers (
   id uuid primary key default gen_random_uuid(),
-  date_key text not null check (date_key ~ '^\\d{4}-\\d{2}-\\d{2}$'),
+  date_key text not null check (date_key ~ '^\d{4}-\d{2}-\d{2}$'),
   shift_from text not null check (shift_from in ('DAY', 'NIGHT')),
   shift_to text not null check (shift_to in ('DAY', 'NIGHT')),
   notes text not null default '',
