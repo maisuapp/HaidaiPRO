@@ -35,6 +35,7 @@ export function EscalaPage() {
     undo,
     redo,
     updateCell,
+    bulkUpdateDay,
     generateNextMonth,
   } = useHaidai();
 
@@ -46,6 +47,9 @@ export function EscalaPage() {
   const [newCellVal, setNewCellVal] = useState('');
   const [previewNext, setPreviewNext] = useState<MonthSchedule | null>(null);
   const [violationsOpen, setViolationsOpen] = useState(false);
+  const [bulkDate, setBulkDate] = useState(selectedDate);
+  const [bulkScope, setBulkScope] = useState<'ALL' | 'FILTERED'>('ALL');
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
 
   const month = snapshot?.months[selectedMonth];
   const days = useMemo(() => getMonthDays(selectedMonth), [selectedMonth]);
@@ -216,6 +220,23 @@ export function EscalaPage() {
         ))}
       </div>
 
+      {/* Bulk day edit */}
+      <section className="flex flex-wrap items-end gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-3 dark:border-sky-900 dark:bg-slate-900">
+        <div className="min-w-[150px]">
+          <label htmlFor="bulk-rest-date" className="mb-1 block text-xs font-bold">Aplicar folga em massa — data</label>
+          <input id="bulk-rest-date" type="date" min={`${selectedMonth}-01`} max={`${selectedMonth}-${String(days.length).padStart(2, '0')}`} value={bulkDate.startsWith(selectedMonth) ? bulkDate : `${selectedMonth}-01`} onChange={(e) => setBulkDate(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800" />
+        </div>
+        <div className="min-w-[210px]">
+          <label htmlFor="bulk-rest-scope" className="mb-1 block text-xs font-bold">Abrangência</label>
+          <select id="bulk-rest-scope" value={bulkScope} onChange={(e) => setBulkScope(e.target.value as 'ALL' | 'FILTERED')} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
+            <option value="ALL">Todos os operadores ativos</option>
+            <option value="FILTERED">Somente operadores do filtro atual</option>
+          </select>
+        </div>
+        <button type="button" disabled={!online || !month} onClick={() => setBulkConfirmOpen(true)} className="rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-extrabold text-white disabled:opacity-50">Aplicar 休 para {bulkScope === 'ALL' ? snapshot.config.operators.filter((op) => op.active).length : filteredOperators.filter((op) => op.active).length} operadores</button>
+        <p className="w-full text-[11px] text-slate-600 dark:text-slate-400">A operação altera apenas a data selecionada, preserva as demais células e gera um único registro de auditoria. A confirmação mostra o alcance antes de salvar.</p>
+      </section>
+
       {/* Sticky Matrix */}
       {!month ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-slate-900">
@@ -380,6 +401,26 @@ export function EscalaPage() {
             </div>
           </div>
         )}
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={bulkConfirmOpen}
+        title="Confirmar folga em massa"
+        onClose={() => setBulkConfirmOpen(false)}
+      >
+        <div className="space-y-4">
+          <p className="text-sm">Aplicar <strong>休 (folga)</strong> em <strong>{bulkScope === 'ALL' ? snapshot.config.operators.filter((op) => op.active).length : filteredOperators.filter((op) => op.active).length} operadores ativos</strong> no dia <strong>{bulkDate.startsWith(selectedMonth) ? bulkDate : `${selectedMonth}-01`}</strong>?</p>
+          <p className="text-xs text-slate-500">A ação será registrada no histórico e poderá ser revertida pelo botão Desfazer.</p>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setBulkConfirmOpen(false)} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold dark:border-slate-700">Cancelar</button>
+            <button type="button" onClick={async () => {
+              const targets = (bulkScope === 'ALL' ? snapshot.config.operators : filteredOperators).filter((op) => op.active);
+              const dateKey = bulkDate.startsWith(selectedMonth) ? bulkDate : `${selectedMonth}-01`;
+              await bulkUpdateDay(dateKey, targets.map((op) => op.id), '休');
+              setBulkConfirmOpen(false);
+            }} className="rounded-xl bg-sky-600 px-4 py-2 text-sm font-bold text-white">Confirmar e salvar</button>
+          </div>
+        </div>
       </ConfirmDialog>
 
       {/* Violations Review Dialog */}
