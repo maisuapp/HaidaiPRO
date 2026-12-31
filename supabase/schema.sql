@@ -172,20 +172,20 @@ grant select, update on public.haidai_profiles to authenticated;
 
 create or replace function private.haidai_is_admin()
 returns boolean language sql stable security definer set search_path = ''
-as $
+as $function$
  select exists (select 1 from public.haidai_profiles p
    where p.user_id = auth.uid() and p.role = 'ADMIN' and p.status = 'APPROVED');
-$;
+$function$;
 revoke all on function private.haidai_is_admin() from public, anon, authenticated;
 grant execute on function private.haidai_is_admin() to authenticated;
 
 create or replace function private.haidai_is_team()
 returns boolean language sql stable security definer set search_path = ''
-as $
+as $function$
  select exists (select 1 from public.haidai_profiles p
    where p.user_id = auth.uid() and p.status = 'APPROVED'
      and p.role in ('ADMIN','GL','KL'));
-$;
+$function$;
 revoke all on function private.haidai_is_team() from public, anon, authenticated;
 grant execute on function private.haidai_is_team() to authenticated;
 
@@ -198,7 +198,7 @@ for update to authenticated using (private.haidai_is_admin()) with check (privat
 
 create or replace function private.haidai_create_profile_for_new_user()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $function$
 declare requested text; display_name text;
 begin
  requested := upper(coalesce(new.raw_user_meta_data ->> 'requested_role', 'GL'));
@@ -209,7 +209,7 @@ begin
  on conflict (user_id) do nothing;
  return new;
 end;
-$;
+$function$;
 revoke all on function private.haidai_create_profile_for_new_user() from public, anon, authenticated;
 drop trigger if exists haidai_auth_user_profile on auth.users;
 create trigger haidai_auth_user_profile after insert on auth.users
