@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -19,13 +19,16 @@ import {
   type ParsedLocalRulesFile,
 } from '../domain/excel';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { getSupabaseClient } from '../lib/supabase';
 import type { HaidaiSnapshot, Operator, GroupCode } from '../types';
 
 type Tab = 'import' | 'operators' | 'areas' | 'reductions' | 'security';
+type LeaderProfile = { user_id: string; email: string; full_name: string; requested_role: 'GL' | 'KL'; role: 'PENDING' | 'ADMIN' | 'GL' | 'KL'; status: 'PENDING' | 'APPROVED' | 'REJECTED' };
 
 export function CadastrosPage() {
   const {
     snapshot,
+    session,
     selectedMonth,
     online,
     importWorkbookFile,
@@ -48,9 +51,49 @@ export function CadastrosPage() {
   const [importing, setImporting] = useState(false);
 
   const [newPin, setNewPin] = useState('');
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [leaderProfiles, setLeaderProfiles] = useState<LeaderProfile[]>([]);
+  const [profilesLoading, setProfilesLoading] = useState(false);
   const [operatorDraft, setOperatorDraft] = useState<Operator | null>(null);
   const [showOperatorForm, setShowOperatorForm] = useState(false);
   const [showInactiveOperators, setShowInactiveOperators] = useState(false);
+
+  useEffect(() => {
+    if (!session) { setIsAdmin(false); setLeaderProfiles([]); return; }
+    let alive = true;
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    setProfilesLoading(true);
+    void (async () => {
+      const { data: own } = await supabase.from('haidai_profiles').select('role,status').eq('user_id', session.user.id).maybeSingle();
+      const admin = own?.role === 'ADMIN' && own?.status === 'APPROVED';
+      if (!alive) return;
+      setIsAdmin(admin);
+      if (admin) {
+        const { data } = await supabase.from('haidai_profiles').select('user_id,email,full_name,requested_role,role,status').order('created_at', { ascending: false });
+        if (alive) setLeaderProfiles((data ?? []) as LeaderProfile[]);
+      }
+      if (alive) setProfilesLoading(false);
+    })();
+    return () => { alive = false; };
+  }, [session]);
+
+  const updateLeaderAccess = async (profile: LeaderProfile, role: 'GL' | 'KL' | 'PENDING') => {
+    const supabase = getSupabaseClient();
+    if (!supabase || !isAdmin || profile.role === 'ADMIN') return;
+    const approved = role !== 'PENDING';
+    const { error } = await supabase.from('haidai_profiles').update({
+      role,
+      status: approved ? 'APPROVED' : 'REJECTED',
+      updated_at: new Date().toISOString(),
+    }).eq('user_id', profile.user_id);
+    if (error) {
+      pushToast({ text: 'Não foi possível atualizar o acesso do líder.', tone: 'error' });
+      return;
+    }
+    setLeaderProfiles((rows) => rows.map((row) => row.user_id === profile.user_id ? { ...row, role, status: approved ? 'APPROVED' : 'REJECTED' } : row));
+    pushToast({ text: `Acesso atualizado: ${profile.full_name}`, tone: 'success' });
+  };
 
   const emptyOperator = (): Operator => ({
     id: `op-${crypto.randomUUID()}`,
@@ -610,6 +653,57 @@ export function CadastrosPage() {
               Desativar PIN
             </button>
           )}
+          <div className="border-t border-slate-200 pt-4 dark:border-slate-700">
+            <h3 className="font-extrabold">Governança de acesso e auditoria</h3>
+            {profilesLoading && <p className="mt-2 text-xs text-slate-500">Carregando perfis...</p>}
+            {!isAdmin && <p className="mt-2 text-xs text-slate-500">A gestão de contas e o histórico completo são exclusivos do administrador.</p>}
+            {isAdmin && (
+              <div className="mt-3 space-y-4">
+                <div>
+                  <h4 className="text-sm font-bold">Contas de líderes ({leaderProfiles.length})</h4>
+                  <div className="mt-2 space-y-2">
+                    {leaderProfiles.map((profile) => (
+                      <div key={profile.user_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-700">
+                        <div className="min-w-[180px] flex-1">
+                          <p className="font-bold">{profile.full_name} {profile.role === 'ADMIN' ? '· ADMIN' : ''}</p>
+                          <p className="text-slate-500">{profile.email}</p>
+                          <p className={profile.status === 'APPROVED' ? 'text-emerald-600' : 'text-amber-600'}>{profile.status}</p>
+                        </div>
+                        {profile.role !== 'ADMIN' && (
+                          <div className="flex items-center gap-2">
+                            <select value={profile.status === 'APPROVED' ? profile.role : 'PENDING'} onChange={(e) => void updateLeaderAccess(profile, e.target.value as 'GL' | 'KL' | 'PENDING')} className="rounded-lg border border-slate-300 bg-white px-2 py-2 dark:border-slate-700 dark:bg-slate-800">
+                              <option value="GL">GL — aprovado</option>
+                              <option value="KL">KL — aprovado</option>
+                              <option value="PENDING">Bloquear acesso</option>
+                            </select>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold">Histórico de alterações (últimos {Math.min(snapshot?.auditLog.length ?? 0, 200)})</h4>
+                  <div className="mt-2 max-h-[420px] overflow-auto rounded-xl border border-slate-200 dark:border-slate-700">
+                    {(snapshot?.auditLog ?? []).length === 0 ? <p className="p-3 text-xs text-slate-500">Nenhum registro disponível.</p> : (
+                      <table className="w-full min-w-[620px] text-left text-xs">
+                        <thead className="sticky top-0 bg-slate-900 text-white"><tr><th className="px-2 py-2">Data/hora</th><th className="px-2 py-2">Autor autenticado</th><th className="px-2 py-2">Categoria / ação</th><th className="px-2 py-2">Detalhes</th></tr></thead>
+                        <tbody>{snapshot?.auditLog.map((entry) => (
+                          <tr key={entry.id} className="border-t border-slate-200 align-top dark:border-slate-700">
+                            <td className="whitespace-nowrap px-2 py-2">{new Date(entry.createdAt).toLocaleString('ja-JP')}</td>
+                            <td className="px-2 py-2 font-bold">{entry.actor}</td>
+                            <td className="px-2 py-2">{entry.category} / {entry.action}</td>
+                            <td className="px-2 py-2">{entry.summary}<details className="mt-1"><summary className="cursor-pointer text-sky-600">Ver dados</summary><pre className="mt-1 whitespace-pre-wrap break-all text-[10px]">{JSON.stringify(entry.details, null, 2)}</pre></details></td>
+                          </tr>
+                        ))}</tbody>
+                      </table>
+                    )}
+                  </div>
+                  <p className="mt-2 text-[11px] text-slate-500">O banco grava o identificador autenticado do autor e substitui o nome enviado pelo navegador pelo nome aprovado no perfil. O histórico é somente leitura nesta tela.</p>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

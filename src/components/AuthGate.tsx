@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ShieldCheck, Clock3 } from 'lucide-react';
 import { useHaidai } from '../store/useHaidaiStore';
 import { getSupabaseClient } from '../lib/supabase';
@@ -8,6 +9,7 @@ type Profile = { user_id: string; email: string; full_name: string; requested_ro
 
 export function AuthGate({ children }: { children: ReactNode }) {
   const { configured, demoMode, enterDemoMode, authLoading, session, actorName, setActorName, pinLocked, unlockWithPin, locale, setLocale, signOut } = useHaidai();
+  const navigate = useNavigate();
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -15,6 +17,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [requestedRole, setRequestedRole] = useState<'GL' | 'KL'>('GL');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [emailConfirmed, setEmailConfirmed] = useState(() => window.location.hash.includes('type=signup'));
   const [busy, setBusy] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
@@ -22,6 +25,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [adminView, setAdminView] = useState(true);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
+
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (session && hash.includes('access_token=') && hash.includes('type=signup')) {
+      setEmailConfirmed(true);
+      navigate('/hoje', { replace: true });
+    }
+  }, [session, navigate]);
 
   useEffect(() => {
     if (!session || demoMode) { setProfile(null); setPending([]); return; }
@@ -57,7 +68,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         const { data, error: authError } = await supabase.auth.signUp({
           email: email.trim().toLowerCase(),
           password,
-          options: { data: { full_name: fullName.trim(), requested_role: requestedRole } },
+          options: { data: { full_name: fullName.trim(), requested_role: requestedRole }, emailRedirectTo: 'https://maisuapp.github.io/HaidaiPRO/' },
         });
         if (authError) throw authError;
         if (!data.session) setNotice('Solicitação criada. Confirme seu e-mail, se solicitado. Seu acesso ficará pendente até a aprovação do administrador.');
@@ -109,7 +120,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   if (session && !demoMode && !profile) return <main className="flex min-h-dvh items-center justify-center bg-slate-950 p-4 text-slate-100"><div className="max-w-md rounded-3xl border border-slate-700 bg-slate-900 p-7"><ShieldCheck className="mb-3 h-9 w-9 text-rose-300"/><h1 className="text-xl font-bold">Perfil não localizado</h1><p className="mt-2 text-sm text-slate-300">Sua conta foi autenticada, mas não há perfil de acesso. Entre em contato com o administrador.</p><button onClick={()=>void signOut()} className="mt-5 rounded-xl bg-slate-700 px-4 py-2">Sair</button></div></main>;
 
-  if (session && profile && profile.status !== 'APPROVED') return <main className="flex min-h-dvh items-center justify-center bg-slate-950 p-4 text-slate-100"><div className="max-w-md rounded-3xl border border-slate-700 bg-slate-900 p-7"><Clock3 className="mb-3 h-9 w-9 text-amber-300"/><h1 className="text-xl font-bold">{profile.status==='REJECTED'?'Solicitação não aprovada':'Aguardando aprovação'}</h1><p className="mt-2 text-sm text-slate-300">Olá, {profile.full_name}. Sua solicitação para {profile.requested_role} está {profile.status==='REJECTED'?'rejeitada':'pendente'}. O acesso aos dados operacionais permanece bloqueado.</p><button onClick={()=>void signOut()} className="mt-5 rounded-xl bg-slate-700 px-4 py-2">Sair</button></div></main>;
+  if (session && profile && profile.status !== 'APPROVED') return <main className="flex min-h-dvh items-center justify-center bg-slate-950 p-4 text-slate-100"><div className="max-w-md rounded-3xl border border-slate-700 bg-slate-900 p-7"><Clock3 className="mb-3 h-9 w-9 text-amber-300"/>{emailConfirmed && <div role="status" className="mb-4 rounded-xl border border-emerald-600 bg-emerald-950/60 p-3 text-sm text-emerald-200"><strong>E-mail confirmado com sucesso!</strong><p className="mt-1">Sua conta foi validada. Agora falta apenas a aprovação do administrador para liberar o acesso ao HaidaiPRO.</p></div>}<h1 className="text-xl font-bold">{profile.status==='REJECTED'?'Solicitação não aprovada':'Aguardando aprovação'}</h1><p className="mt-2 text-sm text-slate-300">Olá, {profile.full_name}. Sua solicitação para {profile.requested_role} está {profile.status==='REJECTED'?'rejeitada':'pendente'}. O acesso aos dados operacionais permanece bloqueado.</p><button onClick={()=>void signOut()} className="mt-5 rounded-xl bg-slate-700 px-4 py-2">Sair</button></div></main>;
 
   if (session && profile?.role === 'ADMIN' && profile.status === 'APPROVED' && adminView) return <main className="min-h-dvh bg-slate-950 p-4 text-slate-100 sm:p-8"><div className="mx-auto max-w-4xl"><div className="flex items-center justify-between"><div><h1 className="text-2xl font-extrabold">Administração HaidaiPRO</h1><p className="text-sm text-slate-400">Solicitações de acesso de líderes</p></div><div className="flex gap-2"><button onClick={()=>setAdminView(false)} className="rounded-xl bg-sky-500 px-4 py-2 font-bold text-slate-950">Abrir HaidaiPRO</button><button onClick={()=>void signOut()} className="rounded-xl border border-slate-700 px-4 py-2">Sair</button></div></div><div className="mt-6 rounded-2xl border border-slate-700 bg-slate-900 p-5"><h2 className="font-bold">Solicitações pendentes ({pending.length})</h2>{pending.length===0?<p className="mt-3 text-sm text-slate-400">Nenhuma solicitação pendente.</p>:pending.map(row=><div key={row.user_id} className="mt-4 rounded-xl border border-slate-700 p-4"><p className="font-bold">{row.full_name}</p><p className="text-sm text-slate-400">{row.email} • Solicitou {row.requested_role}</p><div className="mt-3 flex flex-wrap items-center gap-2"><select id={`role-${row.user_id}`} defaultValue={row.requested_role} className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2"><option value="GL">GL</option><option value="KL">KL</option></select><button disabled={busy} onClick={()=>{const el=document.getElementById(`role-${row.user_id}`) as HTMLSelectElement|null;void decide(row.user_id,true,(el?.value==='KL'?'KL':'GL'));}} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold">Aprovar</button><button disabled={busy} onClick={()=>void decide(row.user_id,false,row.requested_role)} className="rounded-lg bg-rose-700 px-4 py-2 text-sm font-bold">Rejeitar</button></div></div>)}</div>{error&&<p className="mt-3 text-sm text-rose-300">{error}</p>}</div></main>;
 

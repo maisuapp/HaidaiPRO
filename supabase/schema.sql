@@ -236,6 +236,34 @@ drop policy if exists "team_insert_audit" on public.haidai_audit_log;
 create policy "team_insert_audit" on public.haidai_audit_log for insert to authenticated
 with check (private.haidai_is_team());
 
+
+-- Trusted audit identity: never trust actor text supplied by the browser.
+alter table public.haidai_audit_log
+  add column if not exists actor_user_id uuid references auth.users(id) on delete set null;
+
+create or replace function private.haidai_stamp_audit_actor()
+returns trigger language plpgsql security definer set search_path = ''
+as $function$
+declare profile_name text;
+begin
+  if auth.uid() is null then raise exception 'Authenticated user required for audit records'; end if;
+  select p.full_name into profile_name from public.haidai_profiles p
+  where p.user_id = auth.uid() and p.status = 'APPROVED';
+  if profile_name is null then raise exception 'Approved profile required for audit records'; end if;
+  new.actor_user_id := auth.uid();
+  new.actor := profile_name;
+  return new;
+end;
+$function$;
+revoke all on function private.haidai_stamp_audit_actor() from public, anon, authenticated;
+drop trigger if exists trg_haidai_audit_stamp_actor on public.haidai_audit_log;
+create trigger trg_haidai_audit_stamp_actor before insert on public.haidai_audit_log
+for each row execute function private.haidai_stamp_audit_actor();
+
+drop policy if exists "team_read_audit" on public.haidai_audit_log;
+create policy "team_read_audit" on public.haidai_audit_log for select to authenticated
+using (private.haidai_is_admin());
+
 -- Realtime.
 do $$
 begin
