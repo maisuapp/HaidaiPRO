@@ -154,6 +154,88 @@ drop policy if exists "team_insert_audit" on public.haidai_audit_log;
 create policy "team_insert_audit" on public.haidai_audit_log for insert to authenticated
 with check (private.haidai_is_team());
 
+ 
+-- Individual leader accounts with administrator approval.
+create table if not exists public.haidai_profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  email text not null unique,
+  full_name text not null,
+  requested_role text not null check (requested_role in ('GL','KL')),
+  role text not null default 'PENDING' check (role in ('PENDING','ADMIN','GL','KL')),
+  status text not null default 'PENDING' check (status in ('PENDING','APPROVED','REJECTED')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.haidai_profiles enable row level security;
+revoke all on public.haidai_profiles from anon, public;
+grant select, update on public.haidai_profiles to authenticated;
+
+create or replace function private.haidai_is_admin()
+returns boolean language sql stable security definer set search_path = ''
+as $function$
+ select exists (select 1 from public.haidai_profiles p
+   where p.user_id = auth.uid() and p.role = 'ADMIN' and p.status = 'APPROVED');
+$function$;
+revoke all on function private.haidai_is_admin() from public, anon, authenticated;
+grant execute on function private.haidai_is_admin() to authenticated;
+
+create or replace function private.haidai_is_team()
+returns boolean language sql stable security definer set search_path = ''
+as $function$
+ select exists (select 1 from public.haidai_profiles p
+   where p.user_id = auth.uid() and p.status = 'APPROVED'
+     and p.role in ('ADMIN','GL','KL'));
+$function$;
+revoke all on function private.haidai_is_team() from public, anon, authenticated;
+grant execute on function private.haidai_is_team() to authenticated;
+
+drop policy if exists "haidai_profiles_read_own_or_admin" on public.haidai_profiles;
+create policy "haidai_profiles_read_own_or_admin" on public.haidai_profiles
+for select to authenticated using (user_id = auth.uid() or private.haidai_is_admin());
+drop policy if exists "haidai_profiles_admin_update" on public.haidai_profiles;
+create policy "haidai_profiles_admin_update" on public.haidai_profiles
+for update to authenticated using (private.haidai_is_admin()) with check (private.haidai_is_admin());
+
+create or replace function private.haidai_create_profile_for_new_user()
+returns trigger language plpgsql security definer set search_path = ''
+as $function$
+declare requested text; display_name text;
+begin
+ requested := upper(coalesce(new.raw_user_meta_data ->> 'requested_role', 'GL'));
+ if requested not in ('GL','KL') then requested := 'GL'; end if;
+ display_name := trim(coalesce(new.raw_user_meta_data ->> 'full_name', split_part(new.email, '@', 1)));
+ insert into public.haidai_profiles(user_id,email,full_name,requested_role,role,status)
+ values(new.id, lower(new.email), display_name, requested, 'PENDING', 'PENDING')
+ on conflict (user_id) do nothing;
+ return new;
+end;
+$function$;
+revoke all on function private.haidai_create_profile_for_new_user() from public, anon, authenticated;
+drop trigger if exists haidai_auth_user_profile on auth.users;
+create trigger haidai_auth_user_profile after insert on auth.users
+for each row execute function private.haidai_create_profile_for_new_user();
+
+insert into public.haidai_profiles(user_id,email,full_name,requested_role,role,status)
+select id, lower(email), coalesce(nullif(raw_user_meta_data ->> 'full_name',''),'Administrador HaidaiPRO'), 'GL', 'ADMIN', 'APPROVED'
+from auth.users where lower(email) = 'tsugui10000@gmail.com'
+on conflict (user_id) do update set role='ADMIN', status='APPROVED', updated_at=now();
+
+drop policy if exists "team_all_state" on public.haidai_state;
+create policy "team_all_state" on public.haidai_state for all to authenticated
+using (private.haidai_is_team()) with check (private.haidai_is_team());
+drop policy if exists "team_all_months" on public.haidai_months;
+create policy "team_all_months" on public.haidai_months for all to authenticated
+using (private.haidai_is_team()) with check (private.haidai_is_team());
+drop policy if exists "team_all_handovers" on public.haidai_handovers;
+create policy "team_all_handovers" on public.haidai_handovers for all to authenticated
+using (private.haidai_is_team()) with check (private.haidai_is_team());
+drop policy if exists "team_read_audit" on public.haidai_audit_log;
+create policy "team_read_audit" on public.haidai_audit_log for select to authenticated
+using (private.haidai_is_team());
+drop policy if exists "team_insert_audit" on public.haidai_audit_log;
+create policy "team_insert_audit" on public.haidai_audit_log for insert to authenticated
+with check (private.haidai_is_team());
+
 -- Realtime.
 do $$
 begin
