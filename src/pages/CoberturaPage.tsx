@@ -11,8 +11,26 @@ export function CoberturaPage() {
 
   if (!snapshot || !month) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center dark:border-slate-800 dark:bg-slate-900">
-        <p className="font-bold">Selecione ou carregue um mês para visualizar o mapa de cobertura.</p>
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div>
+            <h1 className="text-xl font-extrabold">Cobertura diária (área × dia)</h1>
+            <p className="text-xs text-slate-600 dark:text-slate-400">Verde = completo • Vermelho = falta de vaga • Âmbar = acima do previsto.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setSelectedMonth(addMonths(selectedMonth, -1))} aria-label="Mês anterior" className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 dark:border-slate-700">
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <span className="min-w-[140px] text-center text-sm font-extrabold">{formatMonthLabel(selectedMonth, locale)}</span>
+            <button type="button" onClick={() => setSelectedMonth(addMonths(selectedMonth, 1))} aria-label="Próximo mês" className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 dark:border-slate-700">
+              <ChevronRight className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center dark:border-slate-800 dark:bg-slate-900">
+          <p className="font-bold">Não existe escala carregada para {formatMonthLabel(selectedMonth, locale)}.</p>
+          <p className="mt-2 text-sm text-slate-500">Use as setas acima para voltar a um mês disponível ou abra Escala para gerar/carregar este mês.</p>
+        </div>
       </div>
     );
   }
