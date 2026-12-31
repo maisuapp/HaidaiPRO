@@ -102,6 +102,7 @@ interface HaidaiContextValue {
 
   refreshFromServer: () => Promise<void>;
   updateCell: (dateKey: string, operatorId: string, newArea: string) => Promise<void>;
+  bulkUpdateDay: (dateKey: string, operatorIds: string[], newArea: string) => Promise<void>;
   swapAreas: (dateKey: string, opAId: string, opBId: string) => Promise<void>;
   registerAbsence: (dateKey: string, operatorId: string, applySuggestedCover: boolean) => Promise<void>;
   publishMonth: (monthKey: string, status: 'RASCUNHO' | 'PUBLICADO') => Promise<void>;
@@ -712,6 +713,26 @@ export function HaidaiProvider({ children }: { children: ReactNode }) {
     [persistMonthUpdate, snapshot],
   );
 
+  const bulkUpdateDay = useCallback(
+    async (dateKey: string, operatorIds: string[], newArea: string) => {
+      if (!snapshot || operatorIds.length === 0) return;
+      const monthKey = toMonthKey(dateKey);
+      const dayNum = String(Number(dateKey.slice(8, 10)));
+      const month = snapshot.months[monthKey];
+      if (!month) return;
+      const uniqueIds = [...new Set(operatorIds)];
+      const changedIds = uniqueIds.filter((id) => (month.cells[id]?.[dayNum] ?? '') !== newArea);
+      if (changedIds.length === 0) return;
+      let nextCells = { ...month.cells };
+      for (const id of changedIds) {
+        nextCells = { ...nextCells, [id]: { ...(nextCells[id] ?? {}), [dayNum]: newArea } };
+      }
+      nextCells = applyMirrorRulesForDay(nextCells, dayNum, snapshot.config);
+      const names = changedIds.map((id) => snapshot.config.operators.find((op) => op.id === id)?.name ?? id).join(', ');
+      await persistMonthUpdate(monthKey, nextCells, `Edição em massa: ${dateKey} → ${newArea} (${changedIds.length} operadores: ${names})`, 'ESCALA', dateKey);
+    },
+    [persistMonthUpdate, snapshot],
+  );
   const swapAreas = useCallback(
     async (dateKey: string, opAId: string, opBId: string) => {
       if (!snapshot || opAId === opBId) return;
@@ -1147,6 +1168,7 @@ export function HaidaiProvider({ children }: { children: ReactNode }) {
       redo,
       refreshFromServer,
       updateCell,
+      bulkUpdateDay,
       swapAreas,
       registerAbsence,
       publishMonth,
@@ -1200,6 +1222,7 @@ export function HaidaiProvider({ children }: { children: ReactNode }) {
       undoVersion,
       unlockWithPin,
       updateCell,
+      bulkUpdateDay,
       updateConfig,
     ],
   );
