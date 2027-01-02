@@ -95,7 +95,7 @@ export function EscalaPage() {
     'CORINGA',
     'KL',
     ...snapshot.config.areas
-      .filter((a) => a.code !== 'CORINGA' && a.code !== 'FALTA')
+      .filter((a) => a.active !== false && a.code !== 'CORINGA' && a.code !== 'FALTA')
       .map((a) => a.code),
   ];
 
