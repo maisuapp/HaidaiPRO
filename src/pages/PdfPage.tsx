@@ -333,7 +333,7 @@ export function PdfPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {snapshot.config.operators.map((op) => (
+                  {shiftOperators.map((op) => (
                     <tr key={op.id}>
                       <td className="border border-slate-300 px-1 py-0.5 text-center font-bold">
                         {op.group}
