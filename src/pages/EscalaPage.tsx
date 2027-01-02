@@ -167,7 +167,7 @@ export function EscalaPage() {
           </button>
           <button
             type="button"
-            disabled={!online}
+            disabled={!online || activeShift === 'NIGHT'}
             onClick={() => void handleOpenPreview()}
             className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-sky-500 disabled:opacity-50"
           >
@@ -230,7 +230,7 @@ export function EscalaPage() {
             <option value="FILTERED">Somente operadores do filtro atual</option>
           </select>
         </div>
-        <button type="button" disabled={!online || !month} onClick={() => setBulkConfirmOpen(true)} className="rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-extrabold text-white disabled:opacity-50">Aplicar 休 para {bulkScope === 'ALL' ? snapshot.config.operators.filter((op) => op.active).length : filteredOperators.filter((op) => op.active).length} operadores</button>
+        <button type="button" disabled={!online || !month || activeShift === 'NIGHT'} onClick={() => setBulkConfirmOpen(true)} className="rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-extrabold text-white disabled:opacity-50">Aplicar 休 para {bulkScope === 'ALL' ? snapshot.config.operators.filter((op) => op.active).length : filteredOperators.filter((op) => op.active).length} operadores</button>
         <p className="w-full text-[11px] text-slate-500 dark:text-slate-400">Apenas a data escolhida será alterada. As demais células serão preservadas.</p>
         </section>
       </details>
