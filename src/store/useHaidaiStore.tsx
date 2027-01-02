@@ -174,7 +174,7 @@ export function HaidaiProvider({ children }: { children: ReactNode }) {
     const hash = window.location.hash;
     const match = hash.match(/date=(\d{4}-\d{2}-\d{2})/);
     if (match) return match[1];
-    return '2026-12-01';
+    return getTodayDateKey();
   });
 
   const [selectedMonth, setSelectedMonth] = useState<string>(() => toMonthKey(selectedDate));

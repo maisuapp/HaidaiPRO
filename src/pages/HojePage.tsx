@@ -49,21 +49,24 @@ export function HojePage() {
   const [swapAId, setSwapAId] = useState('');
   const [swapBId, setSwapBId] = useState('');
 
+  const activeShift = snapshot?.config.activeShift ?? 'DAY';
+  const shiftOperators = activeShift === 'NIGHT' ? [] : snapshot?.config.operators ?? [];
   const monthKey = toMonthKey(selectedDate);
   const dayNum = String(Number(selectedDate.slice(8, 10)));
   const month = snapshot?.months[monthKey];
 
   const evaluation = useMemo(() => {
     if (!snapshot) return null;
+    if (activeShift === 'NIGHT') return null;
     return evaluateDayCoverage(month, selectedDate, snapshot.config);
-  }, [month, selectedDate, snapshot]);
+  }, [activeShift, month, selectedDate, snapshot]);
 
   const ruleWarningsForDay = useMemo(() => {
-    if (!snapshot || !month) return [];
+    if (!snapshot || !month || activeShift === 'NIGHT') return [];
     return validateMonthRules(month, snapshot.config, snapshot.months).filter(
       (v) => v.dateKey === selectedDate,
     );
-  }, [month, selectedDate, snapshot]);
+  }, [activeShift, month, selectedDate, snapshot]);
 
   if (!snapshot) {
     return (
@@ -89,24 +92,24 @@ export function HojePage() {
 
   // Build station cards
   const lineAreas = snapshot.config.areas.filter((a) => a.isLineSlot);
-  const opsWorkingToday = snapshot.config.operators.filter((op) => {
+  const opsWorkingToday = shiftOperators.filter((op) => {
     if (op.roleType !== 'OPERATOR') return false;
     const raw = (month?.cells[op.id]?.[dayNum] ?? '').trim();
     return !isRestCell(raw) && !isAbsenceCell(raw);
   });
 
-  const opsAbsentToday = snapshot.config.operators.filter((op) => {
+  const opsAbsentToday = shiftOperators.filter((op) => {
     const raw = (month?.cells[op.id]?.[dayNum] ?? '').trim();
     return isAbsenceCell(raw);
   });
 
-  const klsToday = snapshot.config.operators.filter((op) => {
+  const klsToday = shiftOperators.filter((op) => {
     if (op.roleType !== 'KL') return false;
     const raw = (month?.cells[op.id]?.[dayNum] ?? '').trim();
     return !isRestCell(raw) && !isAbsenceCell(raw);
   });
 
-  const shainsToday = snapshot.config.operators.filter((op) => op.roleType === 'SHAIN');
+  const shainsToday = shiftOperators.filter((op) => op.roleType === 'SHAIN');
 
   const reservesToday = opsWorkingToday.filter(
     (op) => baseAreaCode(month?.cells[op.id]?.[dayNum] ?? '') === 'CORINGA',
@@ -118,6 +121,7 @@ export function HojePage() {
 
   const getOccupants = (areaCode: string) =>
     opsWorkingToday.filter((op) => baseAreaCode(month?.cells[op.id]?.[dayNum] ?? '') === areaCode);
+  const hsr8Assigned = lineAreas.filter((area) => area.isHsr8).reduce((count, area) => count + getOccupants(area.code).length, 0);
 
   const trafficColorClasses =
     evaluation?.status === 'VERDE'
@@ -195,7 +199,7 @@ export function HojePage() {
           )}
           <button
             type="button"
-            disabled={!online || !month}
+            disabled={!online || !month || activeShift === 'NIGHT'}
             onClick={() => {
               setSelectedAbsentId('');
               setAbsenceOpen(true);
@@ -290,9 +294,9 @@ export function HojePage() {
             <span>{t(locale, 'reserves')}</span>
           </div>
           <p className="mt-1 text-2xl font-extrabold">
-            {evaluation?.reservesAvailable ?? 0}
+            {reservesToday.length}
             <span className="ml-1 text-xs font-semibold text-slate-500">
-              ({evaluation?.reservesWithHsr8 ?? 0} HSR8)
+              Coringa • HSR8: {hsr8Assigned}
             </span>
           </p>
         </div>
@@ -373,7 +377,7 @@ export function HojePage() {
         <div className="rounded-2xl border border-cyan-200 bg-white p-4 dark:border-cyan-900 dark:bg-slate-900">
           <div className="mb-2 flex items-center justify-between">
             <AreaBadge code="CORINGA" compact />
-            <span className="text-xs font-bold">{reservesToday.length} reserva(s)</span>
+            <span className="text-xs font-bold">{reservesToday.length} Coringa(s)</span>
           </div>
           {reservesToday.length === 0 ? (
             <p className="text-sm text-slate-500">Nenhuma reserva planejada hoje.</p>
@@ -424,6 +428,12 @@ export function HojePage() {
           </ul>
         </div>
       </div>
+
+      {activeShift === 'NIGHT' && (
+        <div className="rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-950 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-100">
+          Turno noturno ainda sem cadastro de operadores e escala. Os indicadores foram zerados para não exibir a equipe diurna.
+        </div>
+      )}
 
       {/* Golden rules warnings for the selected day */}
       {ruleWarningsForDay.length > 0 && (

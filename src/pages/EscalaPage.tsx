@@ -51,6 +51,7 @@ export function EscalaPage() {
   const [bulkScope, setBulkScope] = useState<'ALL' | 'FILTERED'>('ALL');
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
 
+  const activeShift = snapshot?.config.activeShift ?? 'DAY';
   const month = snapshot?.months[selectedMonth];
   const days = useMemo(() => getMonthDays(selectedMonth), [selectedMonth]);
 
@@ -70,6 +71,7 @@ export function EscalaPage() {
   const filteredOperators = useMemo(() => {
     if (!snapshot) return [];
     const q = query.trim().toLowerCase();
+    if (activeShift === 'NIGHT') return [];
     return snapshot.config.operators.filter((op) => {
       if (q && !op.name.toLowerCase().includes(q)) return false;
       if (groupFilter === 'ALL') return true;
@@ -77,7 +79,7 @@ export function EscalaPage() {
       if (groupFilter === 'SHAIN') return op.roleType === 'SHAIN';
       return op.group === groupFilter;
     });
-  }, [groupFilter, query, snapshot]);
+  }, [activeShift, groupFilter, query, snapshot]);
 
   if (!snapshot) {
     return (
@@ -165,7 +167,7 @@ export function EscalaPage() {
           </button>
           <button
             type="button"
-            disabled={!online}
+            disabled={!online || activeShift === 'NIGHT'}
             onClick={() => void handleOpenPreview()}
             className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-sky-500 disabled:opacity-50"
           >
@@ -207,21 +209,16 @@ export function EscalaPage() {
         ))}
       </div>
 
-      {/* Color + code legend */}
-      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        {getAreaCategoryLegend().map((item) => (
-          <span
-            key={item.code}
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-semibold ${item.classes}`}
-          >
-            <strong>{item.code}</strong>
-            <span>{item.label}</span>
-          </span>
-        ))}
-      </div>
-
-      {/* Bulk day edit */}
-      <section className="flex flex-wrap items-end gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-3 dark:border-sky-900 dark:bg-slate-900">
+      {/* Compact legend and bulk operation, collapsed by default */}
+      <details className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900">
+        <summary className="cursor-pointer font-semibold text-slate-600 dark:text-slate-300">{t(locale, 'areaLegend')}</summary>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {getAreaCategoryLegend().map((item) => <span key={item.code} className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-semibold ${item.classes}`}><strong>{item.code}</strong><span>{item.label}</span></span>)}
+        </div>
+      </details>
+      <details className="rounded-xl border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+        <summary className="cursor-pointer text-xs font-bold text-slate-600 dark:text-slate-300">{t(locale, 'massRest')}</summary>
+        <section className="mt-3 flex flex-wrap items-end gap-3">
         <div className="min-w-[150px]">
           <label htmlFor="bulk-rest-date" className="mb-1 block text-xs font-bold">Aplicar folga em massa — data</label>
           <input id="bulk-rest-date" type="date" min={`${selectedMonth}-01`} max={`${selectedMonth}-${String(days.length).padStart(2, '0')}`} value={bulkDate.startsWith(selectedMonth) ? bulkDate : `${selectedMonth}-01`} onChange={(e) => setBulkDate(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800" />
@@ -233,9 +230,10 @@ export function EscalaPage() {
             <option value="FILTERED">Somente operadores do filtro atual</option>
           </select>
         </div>
-        <button type="button" disabled={!online || !month} onClick={() => setBulkConfirmOpen(true)} className="rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-extrabold text-white disabled:opacity-50">Aplicar 休 para {bulkScope === 'ALL' ? snapshot.config.operators.filter((op) => op.active).length : filteredOperators.filter((op) => op.active).length} operadores</button>
-        <p className="w-full text-[11px] text-slate-600 dark:text-slate-400">A operação altera apenas a data selecionada, preserva as demais células e gera um único registro de auditoria. A confirmação mostra o alcance antes de salvar.</p>
-      </section>
+        <button type="button" disabled={!online || !month || activeShift === 'NIGHT'} onClick={() => setBulkConfirmOpen(true)} className="rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-extrabold text-white disabled:opacity-50">Aplicar 休 para {bulkScope === 'ALL' ? snapshot.config.operators.filter((op) => op.active).length : filteredOperators.filter((op) => op.active).length} operadores</button>
+        <p className="w-full text-[11px] text-slate-500 dark:text-slate-400">Apenas a data escolhida será alterada. As demais células serão preservadas.</p>
+        </section>
+      </details>
 
       {/* Sticky Matrix */}
       {!month ? (
