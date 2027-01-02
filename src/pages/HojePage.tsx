@@ -199,7 +199,7 @@ export function HojePage() {
           )}
           <button
             type="button"
-            disabled={!online || !month}
+            disabled={!online || !month || activeShift === 'NIGHT'}
             onClick={() => {
               setSelectedAbsentId('');
               setAbsenceOpen(true);
