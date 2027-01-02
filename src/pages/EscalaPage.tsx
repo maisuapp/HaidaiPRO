@@ -51,7 +51,8 @@ export function EscalaPage() {
   const [bulkScope, setBulkScope] = useState<'ALL' | 'FILTERED'>('ALL');
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
 
-  const activeShift = snapshot?.config.activeShift ?? 'DAY';\n  const month = snapshot?.months[selectedMonth];
+  const activeShift = snapshot?.config.activeShift ?? 'DAY';
+  const month = snapshot?.months[selectedMonth];
   const days = useMemo(() => getMonthDays(selectedMonth), [selectedMonth]);
 
   const violations = useMemo(() => {
@@ -70,7 +71,8 @@ export function EscalaPage() {
   const filteredOperators = useMemo(() => {
     if (!snapshot) return [];
     const q = query.trim().toLowerCase();
-    if (activeShift === 'NIGHT') return [];\n    return snapshot.config.operators.filter((op) => {
+    if (activeShift === 'NIGHT') return [];
+    return snapshot.config.operators.filter((op) => {
       if (q && !op.name.toLowerCase().includes(q)) return false;
       if (groupFilter === 'ALL') return true;
       if (groupFilter === 'KL') return op.roleType === 'KL';
