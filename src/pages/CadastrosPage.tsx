@@ -143,7 +143,7 @@ export function CadastrosPage() {
 
   const emptyArea = (): AreaConfig => ({
     code: '', description: '', machines: '', usualOperators: '', weight: 1,
-    isHsr8: false, allowedForRestricted4m2pp: false, slotsPerDay: 1,
+    isHsr8: false, allowedForRestricted4m2p: false, slotsPerDay: 1,
     isFavorable: false, isHeavy: false, isLineSlot: true, active: true,
     sector: 'GBARERU', positionType: 'ECII',
   });
