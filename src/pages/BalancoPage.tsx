@@ -51,9 +51,7 @@ export function BalancoPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div>
           <h1 className="text-xl font-extrabold">{t(locale, 'balanceTitle')}</h1>
-          <p className="text-xs text-slate-600 dark:text-slate-400">
-            <span className="font-bold text-red-700 dark:text-red-400" >{t(locale, 'balanceLegend')} ±{snapshot.config.thresholds.loadTolerance} / ±{snapshot.config.thresholds.favorToleranceDays} dia.
-          </p>
+          <p className="text-xs text-slate-600 dark:text-slate-400">{t(locale, 'balanceLegend')} ±{snapshot.config.thresholds.loadTolerance} / ±{snapshot.config.thresholds.favorToleranceDays} dia.</p>
         </div>
         <div className="flex items-center gap-2">
           <button
