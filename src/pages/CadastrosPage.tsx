@@ -57,6 +57,9 @@ export function CadastrosPage() {
   const [operatorDraft, setOperatorDraft] = useState<Operator | null>(null);
   const [showOperatorForm, setShowOperatorForm] = useState(false);
   const [showInactiveOperators, setShowInactiveOperators] = useState(false);
+  const [areaDraft, setAreaDraft] = useState<AreaConfig | null>(null);
+  const [showAreaForm, setShowAreaForm] = useState(false);
+  const [showInactiveAreas, setShowInactiveAreas] = useState(false);
 
   useEffect(() => {
     if (!session) { setIsAdmin(false); setLeaderProfiles([]); return; }
@@ -136,6 +139,43 @@ export function CadastrosPage() {
     );
     setOperatorDraft(null);
     setShowOperatorForm(false);
+  };
+
+  const emptyArea = (): AreaConfig => ({
+    code: '', description: '', machines: '', usualOperators: '', weight: 1,
+    isHsr8: false, allowedForRestricted4m2p: false, slotsPerDay: 1,
+    isFavorable: false, isHeavy: false, isLineSlot: true, active: true,
+    sector: 'GBARERU', positionType: 'ECII',
+  });
+
+  const saveArea = async () => {
+    if (!areaDraft || !snapshot) return;
+    const code = areaDraft.code.trim().toUpperCase();
+    if (!code) { pushToast({ text: 'Informe o código da posição.', tone: 'warning' }); return; }
+    const exists = snapshot.config.areas.some((a) => a.code.toLowerCase() === code.toLowerCase());
+    const editing = snapshot.config.areas.some((a) => a.code === areaDraft.code);
+    if (exists && !editing) { pushToast({ text: 'Já existe uma posição com esse código.', tone: 'error' }); return; }
+    if (!Number.isFinite(areaDraft.slotsPerDay) || areaDraft.slotsPerDay < 1) {
+      pushToast({ text: 'A quantidade de vagas deve ser pelo menos 1.', tone: 'warning' }); return;
+    }
+    const next = { ...areaDraft, code, active: areaDraft.active !== false };
+    await updateConfig((prev) => ({
+      ...prev,
+      areas: editing ? prev.areas.map((a) => a.code === areaDraft.code ? next : a) : [...prev.areas, next],
+    }), editing ? `Posição atualizada: ${code}` : `Posição adicionada: ${code}`);
+    setAreaDraft(null); setShowAreaForm(false);
+  };
+
+  const toggleAreaActive = async (area: AreaConfig) => {
+    const nextActive = area.active === false;
+    const confirmed = window.confirm(nextActive
+      ? `Reativar a posição ${area.code}? Ela voltará a aparecer nas novas alocações.`
+      : `Desativar a posição ${area.code}? Ela será removida das novas alocações, mas permanecerá no histórico.`);
+    if (!confirmed) return;
+    await updateConfig((prev) => ({
+      ...prev,
+      areas: prev.areas.map((a) => a.code === area.code ? { ...a, active: nextActive } : a),
+    }), nextActive ? `Posição reativada: ${area.code}` : `Posição desativada: ${area.code}`);
   };
 
   const setOperatorFlag = (field: 'canHsr8' | 'canMaisena' | 'only4m2p' | 'onlyHsr8AndMaisena' | 'canCoringa' | 'isTrainee', value: boolean) => {
@@ -449,100 +489,84 @@ export function CadastrosPage() {
 
       {/* AREAS TAB */}
       {tab === 'areas' && snapshot && (
-        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap gap-4 text-sm">
-            <label className="flex items-center gap-2 font-bold">
-              Tolerância carga/dia:
-              <input
-                type="number"
-                step="0.1"
-                disabled={!online}
-                value={snapshot.config.thresholds.loadTolerance}
-                onChange={(e) =>
-                  void updateConfig(
-                    (prev) => ({
-                      ...prev,
-                      thresholds: { ...prev.thresholds, loadTolerance: Number(e.target.value) || 0.4 },
-                    }),
-                    'Tolerância de carga atualizada',
-                  )
-                }
-                className="w-20 rounded-lg border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-800"
-              />
-            </label>
-            <label className="flex items-center gap-2 font-bold">
-              Tolerância favorecimento (dias):
-              <input
-                type="number"
-                step="0.5"
-                disabled={!online}
-                value={snapshot.config.thresholds.favorToleranceDays}
-                onChange={(e) =>
-                  void updateConfig(
-                    (prev) => ({
-                      ...prev,
-                      thresholds: {
-                        ...prev.thresholds,
-                        favorToleranceDays: Number(e.target.value) || 1,
-                      },
-                    }),
-                    'Tolerância de favorecimento atualizada',
-                  )
-                }
-                className="w-20 rounded-lg border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-800"
-              />
-            </label>
+        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-extrabold">Gestão de posições e máquinas</h2>
+              <p className="text-xs text-slate-500">Posições ativas participam das novas escalas. Posições desativadas permanecem no histórico.</p>
+            </div>
+            <button type="button" disabled={!online} onClick={() => { setAreaDraft(emptyArea()); setShowAreaForm(true); }}
+              className="rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">Adicionar posição</button>
+          </div>
+          {showAreaForm && areaDraft && (
+            <div className="space-y-3 rounded-xl border border-sky-200 bg-sky-50 p-4 dark:border-sky-900 dark:bg-slate-800">
+              <h3 className="font-bold">{snapshot.config.areas.some((a) => a.code === areaDraft.code) ? 'Editar posição' : 'Nova posição'}</h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="text-xs font-semibold">Código
+                  <input value={areaDraft.code} onChange={(e) => setAreaDraft({ ...areaDraft, code: e.target.value.toUpperCase() })} maxLength={24} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900" />
+                </label>
+                <label className="text-xs font-semibold">Descrição
+                  <input value={areaDraft.description} onChange={(e) => setAreaDraft({ ...areaDraft, description: e.target.value })} maxLength={100} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900" />
+                </label>
+                <label className="text-xs font-semibold">Setor
+                  <select value={areaDraft.sector ?? 'GBARERU'} onChange={(e) => setAreaDraft({ ...areaDraft, sector: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900">
+                    <option value="GBARERU">GBARERU</option><option value="DAD">DAD</option><option value="ICBARERU">ICBARERU</option><option value="OUTRO">Outro</option>
+                  </select>
+                </label>
+                <label className="text-xs font-semibold">Tipo de posição
+                  <select value={areaDraft.positionType ?? (areaDraft.isHsr8 ? 'HSR8' : 'ECII')} onChange={(e) => { const v = e.target.value as NonNullable<AreaConfig['positionType']>; setAreaDraft({ ...areaDraft, positionType: v, isHsr8: v === 'HSR8' }); }} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900">
+                    <option value="ECII">ECII</option><option value="HSR8">HSR8</option><option value="MAISENA">Maisena</option><option value="DAD">DAD</option><option value="ICBARERU">ICBareru</option><option value="A7_100OVER">A7 – 100over</option><option value="OTHER">Outro</option>
+                  </select>
+                </label>
+                <label className="text-xs font-semibold">Máquinas / descrição
+                  <input value={areaDraft.machines} onChange={(e) => setAreaDraft({ ...areaDraft, machines: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900" />
+                </label>
+                <label className="text-xs font-semibold">Operadores habituais
+                  <input value={areaDraft.usualOperators} onChange={(e) => setAreaDraft({ ...areaDraft, usualOperators: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900" />
+                </label>
+                <label className="text-xs font-semibold">Vagas por dia
+                  <input type="number" min="1" max="20" value={areaDraft.slotsPerDay} onChange={(e) => setAreaDraft({ ...areaDraft, slotsPerDay: Math.max(1, Number(e.target.value) || 1) })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900" />
+                </label>
+                <label className="text-xs font-semibold">Peso de carga
+                  <input type="number" min="0" step="0.1" value={areaDraft.weight} onChange={(e) => setAreaDraft({ ...areaDraft, weight: Number(e.target.value) || 0 })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900" />
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-4 text-xs font-semibold">
+                <label className="flex items-center gap-2"><input type="checkbox" checked={areaDraft.isLineSlot} onChange={(e) => setAreaDraft({ ...areaDraft, isLineSlot: e.target.checked })} /> Conta como vaga produtiva</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={areaDraft.isHeavy} onChange={(e) => setAreaDraft({ ...areaDraft, isHeavy: e.target.checked })} /> Área pesada</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={areaDraft.isFavorable} onChange={(e) => setAreaDraft({ ...areaDraft, isFavorable: e.target.checked })} /> Área favorável</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={areaDraft.allowedForRestricted4m2} onChange={(e) => setAreaDraft({ ...areaDraft, allowedForRestricted4m2: e.target.checked })} /> Compatível com regra 4m/2p</label>
+              </div>
+              <div className="flex gap-2">
+                <button type="button" disabled={!online} onClick={() => void saveArea()} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">Salvar posição</button>
+                <button type="button" onClick={() => { setAreaDraft(null); setShowAreaForm(false); }} className="rounded-xl border px-4 py-2 text-xs font-bold">Cancelar</button>
+              </div>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-3 text-xs font-semibold">
+              <span>{snapshot.config.areas.filter((a) => a.active !== false).length} ativas</span>
+              <span>{snapshot.config.areas.filter((a) => a.active === false).length} desativadas</span>
+            </div>
+            <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={showInactiveAreas} onChange={(e) => setShowInactiveAreas(e.target.checked)} /> Mostrar desativadas</label>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-900 text-white">
-                <tr>
-                  <th className="px-3 py-2">Código</th>
-                  <th className="px-3 py-2">Descrição</th>
-                  <th className="px-2 py-2 text-center">Peso</th>
-                  <th className="px-2 py-2 text-center">Vagas</th>
-                  <th className="px-2 py-2 text-center">HSR8</th>
-                  <th className="px-2 py-2 text-center">Favorável</th>
-                  <th className="px-2 py-2 text-center">Pesado</th>
+            <table className="w-full min-w-[850px] text-left text-xs">
+              <thead className="bg-slate-900 text-white"><tr><th className="px-3 py-2">Código</th><th className="px-3 py-2">Setor / tipo</th><th className="px-3 py-2">Descrição</th><th className="px-2 py-2">Peso</th><th className="px-2 py-2">Vagas</th><th className="px-2 py-2">Estado</th><th className="px-2 py-2">Ações</th></tr></thead>
+              <tbody>{snapshot.config.areas.filter((a) => showInactiveAreas || a.active !== false).map((a) => (
+                <tr key={a.code} className={`border-b border-slate-200 dark:border-slate-800 ${a.active === false ? 'opacity-50' : ''}`}>
+                  <td className="px-3 py-2 font-extrabold">{a.code}</td><td className="px-3 py-2">{a.sector ?? 'GBARERU'} · {a.positionType ?? (a.isHsr8 ? 'HSR8' : 'ECII')}</td><td className="px-3 py-2">{a.description}</td><td className="px-2 py-2">{a.weight}</td><td className="px-2 py-2">{a.slotsPerDay}</td><td className="px-2 py-2">{a.active === false ? 'Desativada' : 'Ativa'}</td>
+                  <td className="px-2 py-2"><div className="flex gap-2"><button type="button" disabled={!online} title="Editar posição" onClick={() => { setAreaDraft({ ...a }); setShowAreaForm(true); }} className="rounded-lg border p-2"><Pencil className="h-4 w-4" /></button><button type="button" disabled={!online} title={a.active === false ? 'Reativar posição' : 'Desativar posição'} onClick={() => void toggleAreaActive(a)} className="rounded-lg border p-2">{a.active === false ? <UserCheck className="h-4 w-4 text-emerald-600" /> : <UserX className="h-4 w-4 text-rose-600" />}</button></div></td>
                 </tr>
-              </thead>
-              <tbody>
-                {snapshot.config.areas.map((a) => (
-                  <tr key={a.code} className="border-b border-slate-200 dark:border-slate-800">
-                    <td className="px-3 py-2 font-extrabold">{a.code}</td>
-                    <td className="px-3 py-2">{a.description}</td>
-                    <td className="px-2 py-2 text-center">
-                      <input
-                        type="number"
-                        step="0.5"
-                        disabled={!online}
-                        defaultValue={a.weight}
-                        onBlur={(e) => {
-                          const v = Number(e.target.value);
-                          if (!Number.isFinite(v) || v === a.weight) return;
-                          void updateConfig(
-                            (prev) => ({
-                              ...prev,
-                              areas: prev.areas.map((x) =>
-                                x.code === a.code ? { ...x, weight: v } : x,
-                              ),
-                            }),
-                            `Peso de ${a.code}: ${v}`,
-                          );
-                        }}
-                        className="w-16 rounded-lg border border-slate-300 px-1.5 py-1 text-center dark:border-slate-700 dark:bg-slate-800"
-                      />
-                    </td>
-                    <td className="px-2 py-2 text-center">{a.slotsPerDay}</td>
-                    <td className="px-2 py-2 text-center">{a.isHsr8 ? 'S' : 'N'}</td>
-                    <td className="px-2 py-2 text-center">{a.isFavorable ? 'S' : 'N'}</td>
-                    <td className="px-2 py-2 text-center">{a.isHeavy ? 'S' : 'N'}</td>
-                  </tr>
-                ))}
-              </tbody>
+              ))}</tbody>
             </table>
           </div>
-        </div>
+          <p className="text-[11px] text-slate-500">Desativar preserva todas as escalas anteriores. Posições desativadas não devem ser usadas em novas alocações.</p>
+          <div className="flex flex-wrap gap-4 border-t pt-3 text-sm">
+            <label className="flex items-center gap-2 font-bold">Tolerância carga/dia:<input type="number" step="0.1" disabled={!online} value={snapshot.config.thresholds.loadTolerance} onChange={(e) => void updateConfig((prev) => ({ ...prev, thresholds: { ...prev.thresholds, loadTolerance: Number(e.target.value) || 0.4 } }), 'Tolerância de carga atualizada')} className="w-20 rounded-lg border px-2 py-1 dark:bg-slate-800" /></label>
+            <label className="flex items-center gap-2 font-bold">Tolerância favorecimento:<input type="number" step="0.5" disabled={!online} value={snapshot.config.thresholds.favorToleranceDays} onChange={(e) => void updateConfig((prev) => ({ ...prev, thresholds: { ...prev.thresholds, favorToleranceDays: Number(e.target.value) || 1 } }), 'Tolerância de favorecimento atualizada')} className="w-20 rounded-lg border px-2 py-1 dark:bg-slate-800" /></label>
+          </div>
+        </section>
       )}
 
       {/* REDUCTIONS TAB */}
