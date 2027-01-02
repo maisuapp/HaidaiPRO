@@ -14,6 +14,7 @@ import {
 import { useHaidai } from '../store/useHaidaiStore';
 import { calculateMonthBalance } from '../domain/balance';
 import { calculateTrainingProgress } from '../domain/rules';
+import { t } from '../i18n';
 import { addMonths, formatMonthLabel } from '../domain/cycle';
 
 export function BalancoPage() {
@@ -49,10 +50,9 @@ export function BalancoPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div>
-          <h1 className="text-xl font-extrabold">Balanço de Carga & Equilíbrio</h1>
+          <h1 className="text-xl font-extrabold">{t(locale, 'balanceTitle')}</h1>
           <p className="text-xs text-slate-600 dark:text-slate-400">
-            <span className="font-bold text-red-700 dark:text-red-400">FAVORECIDO</span> em vermelho •{' '}
-            <span className="font-bold text-blue-700 dark:text-blue-400">SOBRECARREGADO</span> em azul • Tolerância carga ±{snapshot.config.thresholds.loadTolerance} / favorecimento ±{snapshot.config.thresholds.favorToleranceDays} dia.
+            <span className="font-bold text-red-700 dark:text-red-400" >{t(locale, 'balanceLegend')} ±{snapshot.config.thresholds.loadTolerance} / ±{snapshot.config.thresholds.favorToleranceDays} dia.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -81,29 +81,29 @@ export function BalancoPage() {
       {/* KPI Summary */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-xs font-bold text-slate-500">Média geral/dia</p>
+          <p className="text-xs font-bold text-slate-500">{t(locale, 'averagePerDay')}</p>
           <p className="mt-1 text-2xl font-extrabold">{balance.generalAvgLoad.toFixed(2)}</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-xs font-bold text-slate-500">Maior / Menor</p>
+          <p className="text-xs font-bold text-slate-500">{t(locale, 'highestLowest')}</p>
           <p className="mt-1 text-xl font-extrabold">
             {balance.maxAvgLoad.toFixed(2)} / {balance.minAvgLoad.toFixed(2)}
           </p>
         </div>
         <div className="rounded-2xl border border-red-200 bg-red-50 p-4 dark:border-red-900 dark:bg-red-950/50">
-          <p className="text-xs font-bold text-red-800 dark:text-red-300">FAVORECIDOS</p>
+          <p className="text-xs font-bold text-red-800 dark:text-red-300">{t(locale, 'favoredPlural')}</p>
           <p className="mt-1 text-2xl font-extrabold text-red-700 dark:text-red-300">
             {balance.favoredCount}
           </p>
         </div>
         <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-900 dark:bg-blue-950/50">
-          <p className="text-xs font-bold text-blue-800 dark:text-blue-300">SOBRECARREGADOS</p>
+          <p className="text-xs font-bold text-blue-800 dark:text-blue-300">{t(locale, 'overloadedPlural')}</p>
           <p className="mt-1 text-2xl font-extrabold text-blue-700 dark:text-blue-300">
             {balance.overloadedCount}
           </p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-xs font-bold text-slate-500">Faltas no mês</p>
+          <p className="text-xs font-bold text-slate-500">{t(locale, 'absencesInMonth')}</p>
           <p className="mt-1 text-2xl font-extrabold">{balance.totalAbsences}</p>
         </div>
       </div>
@@ -111,7 +111,7 @@ export function BalancoPage() {
       {/* Training progress */}
       {training.length > 0 && (
         <section className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm dark:border-amber-900 dark:bg-slate-900">
-          <h2 className="mb-3 text-base font-extrabold">Progresso de treinamentos</h2>
+          <h2 className="mb-3 text-base font-extrabold">{t(locale, 'trainingProgress')}</h2>
           <div className="space-y-3">
             {training.map((tr) => (
               <div key={tr.traineeName}>
@@ -138,7 +138,7 @@ export function BalancoPage() {
       {/* Charts */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="mb-2 text-base font-extrabold">Carga média por dia</h2>
+          <h2 className="mb-2 text-base font-extrabold">{t(locale, 'averageLoadChart')}</h2>
           <div className="h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData}>
@@ -159,7 +159,7 @@ export function BalancoPage() {
         </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="mb-2 text-base font-extrabold">Dias favoráveis × pesados</h2>
+          <h2 className="mb-2 text-base font-extrabold">{t(locale, 'favorableHeavyChart')}</h2>
           <div className="h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData}>
