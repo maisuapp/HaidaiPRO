@@ -47,6 +47,12 @@ export interface AreaConfig {
   isFavorable: boolean;
   isHeavy: boolean;
   isLineSlot: boolean;
+  /** Operational sector, e.g. GBARERU, DAD or ICBARERU. */
+  sector?: string;
+  /** Equipment/process category used by allocation rules. */
+  positionType?: 'ECII' | 'HSR8' | 'MAISENA' | 'DAD' | 'ICBARERU' | 'A7_100OVER' | 'OTHER';
+  /** Inactive positions remain in historical schedules but cannot be allocated in new schedules. */
+  active?: boolean;
 }
 
 export interface ReductionRule {
