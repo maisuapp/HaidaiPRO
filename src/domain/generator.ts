@@ -92,7 +92,7 @@ export function generateMonthSchedule(
   const hsr8Slots: string[] = [];
   const heavySlots: string[] = [];
   const restrictedFriendlySlots: string[] = []; // 4m/2p non-heavy
-  for (const a of config.areas) {
+  for (const a of activeAreas) {
     if (!a.isLineSlot || a.code === 'MAISENA') continue;
     for (let s = 0; s < a.slotsPerDay; s += 1) {
       if (a.isHsr8) hsr8Slots.push(a.code);
