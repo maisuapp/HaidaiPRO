@@ -51,7 +51,7 @@ export function EscalaPage() {
   const [bulkScope, setBulkScope] = useState<'ALL' | 'FILTERED'>('ALL');
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
 
-  const month = snapshot?.months[selectedMonth];
+  const activeShift = snapshot?.config.activeShift ?? 'DAY';\n  const month = snapshot?.months[selectedMonth];
   const days = useMemo(() => getMonthDays(selectedMonth), [selectedMonth]);
 
   const violations = useMemo(() => {
@@ -70,14 +70,14 @@ export function EscalaPage() {
   const filteredOperators = useMemo(() => {
     if (!snapshot) return [];
     const q = query.trim().toLowerCase();
-    return snapshot.config.operators.filter((op) => {
+    if (activeShift === 'NIGHT') return [];\n    return snapshot.config.operators.filter((op) => {
       if (q && !op.name.toLowerCase().includes(q)) return false;
       if (groupFilter === 'ALL') return true;
       if (groupFilter === 'KL') return op.roleType === 'KL';
       if (groupFilter === 'SHAIN') return op.roleType === 'SHAIN';
       return op.group === groupFilter;
     });
-  }, [groupFilter, query, snapshot]);
+  }, [activeShift, groupFilter, query, snapshot]);
 
   if (!snapshot) {
     return (
