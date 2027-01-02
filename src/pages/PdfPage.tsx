@@ -108,6 +108,15 @@ export function PdfPage() {
   };
 
   const handleNativePrint = () => {
+    const printStyle = document.createElement('style');
+    printStyle.id = 'haidai-print-page-setup';
+    printStyle.textContent = `@page { size: A4 ${isLandscape ? 'landscape' : 'portrait'}; margin: 6mm; }`;
+    document.head.appendChild(printStyle);
+    const cleanup = () => {
+      printStyle.remove();
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
     window.print();
   };
 
