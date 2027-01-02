@@ -143,7 +143,7 @@ export function CadastrosPage() {
 
   const emptyArea = (): AreaConfig => ({
     code: '', description: '', machines: '', usualOperators: '', weight: 1,
-    isHsr8: false, allowedForRestricted4m2p: false, slotsPerDay: 1,
+    isHsr8: false, allowedForRestricted4m2pp: false, slotsPerDay: 1,
     isFavorable: false, isHeavy: false, isLineSlot: true, active: true,
     sector: 'GBARERU', positionType: 'ECII',
   });
@@ -535,7 +535,7 @@ export function CadastrosPage() {
                 <label className="flex items-center gap-2"><input type="checkbox" checked={areaDraft.isLineSlot} onChange={(e) => setAreaDraft({ ...areaDraft, isLineSlot: e.target.checked })} /> Conta como vaga produtiva</label>
                 <label className="flex items-center gap-2"><input type="checkbox" checked={areaDraft.isHeavy} onChange={(e) => setAreaDraft({ ...areaDraft, isHeavy: e.target.checked })} /> Área pesada</label>
                 <label className="flex items-center gap-2"><input type="checkbox" checked={areaDraft.isFavorable} onChange={(e) => setAreaDraft({ ...areaDraft, isFavorable: e.target.checked })} /> Área favorável</label>
-                <label className="flex items-center gap-2"><input type="checkbox" checked={areaDraft.allowedForRestricted4m2} onChange={(e) => setAreaDraft({ ...areaDraft, allowedForRestricted4m2: e.target.checked })} /> Compatível com regra 4m/2p</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={areaDraft.allowedForRestricted4m2p} onChange={(e) => setAreaDraft({ ...areaDraft, allowedForRestricted4m2p: e.target.checked })} /> Compatível com regra 4m/2p</label>
               </div>
               <div className="flex gap-2">
                 <button type="button" disabled={!online} onClick={() => void saveArea()} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">Salvar posição</button>
