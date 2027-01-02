@@ -98,12 +98,12 @@ export function HojePage() {
     return !isRestCell(raw) && !isAbsenceCell(raw);
   });
 
-  const opsAbsentToday = snapshot.config.operators.filter((op) => {
+  const opsAbsentToday = shiftOperators.filter((op) => {
     const raw = (month?.cells[op.id]?.[dayNum] ?? '').trim();
     return isAbsenceCell(raw);
   });
 
-  const klsToday = snapshot.config.operators.filter((op) => {
+  const klsToday = shiftOperators.filter((op) => {
     if (op.roleType !== 'KL') return false;
     const raw = (month?.cells[op.id]?.[dayNum] ?? '').trim();
     return !isRestCell(raw) && !isAbsenceCell(raw);
@@ -121,6 +121,7 @@ export function HojePage() {
 
   const getOccupants = (areaCode: string) =>
     opsWorkingToday.filter((op) => baseAreaCode(month?.cells[op.id]?.[dayNum] ?? '') === areaCode);
+  const hsr8Assigned = lineAreas.filter((area) => area.isHsr8).reduce((count, area) => count + getOccupants(area.code).length, 0);
 
   const trafficColorClasses =
     evaluation?.status === 'VERDE'
@@ -295,7 +296,7 @@ export function HojePage() {
           <p className="mt-1 text-2xl font-extrabold">
             {reservesToday.length}
             <span className="ml-1 text-xs font-semibold text-slate-500">
-              Coringa
+              Coringa • HSR8: {hsr8Assigned}
             </span>
           </p>
         </div>
