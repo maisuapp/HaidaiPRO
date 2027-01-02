@@ -20,7 +20,7 @@ import {
 } from '../domain/excel';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { getSupabaseClient } from '../lib/supabase';
-import type { HaidaiSnapshot, Operator, GroupCode } from '../types';
+import type { HaidaiSnapshot, Operator, GroupCode, AreaConfig } from '../types';
 
 type Tab = 'import' | 'operators' | 'areas' | 'reductions' | 'security';
 type LeaderProfile = { user_id: string; email: string; full_name: string; requested_role: 'GL' | 'KL'; role: 'PENDING' | 'ADMIN' | 'GL' | 'KL'; status: 'PENDING' | 'APPROVED' | 'REJECTED' };
