@@ -41,7 +41,7 @@ export function PdfPage() {
   }, [month, snapshot]);
 
   const dailyEval = useMemo(() => {
-    if (!snapshot) return null;
+    if (!snapshot || snapshot.config.activeShift === 'NIGHT') return null;
     return evaluateDayCoverage(month, selectedDate, snapshot.config);
   }, [month, selectedDate, snapshot]);
 
@@ -84,23 +84,13 @@ export function PdfPage() {
       const availW = pageW - margin * 2;
       const availH = pageH - margin * 2;
       const imgData = canvas.toDataURL('image/png');
-      const imgW = availW;
-      const imgH = (canvas.height * imgW) / canvas.width;
-
-      if (imgH <= availH) {
-        pdf.addImage(imgData, 'PNG', margin, margin, imgW, imgH);
-      } else {
-        let heightLeft = imgH;
-        let position = margin;
-        pdf.addImage(imgData, 'PNG', margin, position, imgW, imgH);
-        heightLeft -= availH;
-        while (heightLeft > 0) {
-          position = margin - (imgH - heightLeft);
-          pdf.addPage();
-          pdf.addImage(imgData, 'PNG', margin, position, imgW, imgH);
-          heightLeft -= availH;
-        }
-      }
+      // Fit the complete report inside one A4 sheet, rather than slicing rows across pages.
+      const fitScale = Math.min(availW / canvas.width, availH / canvas.height);
+      const imgW = canvas.width * fitScale;
+      const imgH = canvas.height * fitScale;
+      const x = margin + (availW - imgW) / 2;
+      const y = margin + (availH - imgH) / 2;
+      pdf.addImage(imgData, 'PNG', x, y, imgW, imgH);
 
       const filename =
         mode === 'daily'
@@ -122,7 +112,8 @@ export function PdfPage() {
   };
 
   const lineAreas = snapshot.config.areas.filter((a) => a.isLineSlot);
-  const opsWorkingToday = snapshot.config.operators.filter((op) => {
+  const shiftOperators = snapshot.config.activeShift === 'NIGHT' ? [] : snapshot.config.operators;
+  const opsWorkingToday = shiftOperators.filter((op) => {
     if (op.roleType !== 'OPERATOR') return false;
     const raw = (month.cells[op.id]?.[dayNum] ?? '').trim();
     return !isRestCell(raw) && !isAbsenceCell(raw);
@@ -131,10 +122,10 @@ export function PdfPage() {
   const reservesToday = opsWorkingToday.filter(
     (op) => baseAreaCode(month.cells[op.id]?.[dayNum] ?? '') === 'CORINGA',
   );
-  const absentToday = snapshot.config.operators.filter((op) =>
+  const absentToday = shiftOperators.filter((op) =>
     isAbsenceCell(month.cells[op.id]?.[dayNum] ?? ''),
   );
-  const klsToday = snapshot.config.operators.filter((op) => {
+  const klsToday = shiftOperators.filter((op) => {
     if (op.roleType !== 'KL') return false;
     const raw = (month.cells[op.id]?.[dayNum] ?? '').trim();
     return !isRestCell(raw) && !isAbsenceCell(raw);
@@ -225,8 +216,9 @@ export function PdfPage() {
           style={{ fontFamily: '"Noto Sans JP", sans-serif' }}
         >
           {/* DAILY SHEET */}
-          {mode === 'daily' && dailyEval && (
+          {mode === 'daily' && (
             <div className="space-y-4">
+              {snapshot.config.activeShift === 'NIGHT' && <p className="rounded border border-indigo-300 bg-indigo-50 p-2 text-sm font-bold">Turno noturno: nenhum operador cadastrado. Esta folha não reutiliza os operadores diurnos.</p>}
               <div className="flex items-start justify-between border-b-2 border-slate-900 pb-3">
                 <div>
                   <h2 className="text-2xl font-extrabold tracking-tight">
@@ -240,7 +232,7 @@ export function PdfPage() {
                   <p className="text-xs text-slate-700">
                     Trabalham: {getWorkingGroups(selectedDate, snapshot.config.cycleBaseDate).join(' + ')} •
                     Folga (休): Grupo {getOffGroup(selectedDate, snapshot.config.cycleBaseDate)} •
-                    Status: {month.status} • {dailyEval.statusLabel}
+                    Status: {month.status} • {dailyEval?.statusLabel ?? 'Turno noturno sem cadastro'}
                   </p>
                 </div>
                 {qrDataUrl && (
