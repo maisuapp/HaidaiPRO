@@ -87,7 +87,8 @@ export function generateMonthSchedule(
   }
 
   // Build ordered slot list from line areas
-  const maisenaSlots = config.areas.filter((a) => a.isLineSlot && a.code === 'MAISENA');
+  const activeAreas = config.areas.filter((a) => a.active !== false);
+  const maisenaSlots = activeAreas.filter((a) => a.isLineSlot && a.code === 'MAISENA');
   const hsr8Slots: string[] = [];
   const heavySlots: string[] = [];
   const restrictedFriendlySlots: string[] = []; // 4m/2p non-heavy
