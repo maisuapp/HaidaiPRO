@@ -49,7 +49,7 @@ export function HojePage() {
   const [swapAId, setSwapAId] = useState('');
   const [swapBId, setSwapBId] = useState('');
 
-  const monthKey = toMonthKey(selectedDate);
+  const activeShift = snapshot?.config.activeShift ?? 'DAY';\n  const shiftOperators = activeShift === 'NIGHT' ? [] : snapshot?.config.operators ?? [];\n  const monthKey = toMonthKey(selectedDate);
   const dayNum = String(Number(selectedDate.slice(8, 10)));
   const month = snapshot?.months[monthKey];
 
@@ -89,7 +89,7 @@ export function HojePage() {
 
   // Build station cards
   const lineAreas = snapshot.config.areas.filter((a) => a.isLineSlot);
-  const opsWorkingToday = snapshot.config.operators.filter((op) => {
+  const opsWorkingToday = shiftOperators.filter((op) => {
     if (op.roleType !== 'OPERATOR') return false;
     const raw = (month?.cells[op.id]?.[dayNum] ?? '').trim();
     return !isRestCell(raw) && !isAbsenceCell(raw);
@@ -106,9 +106,9 @@ export function HojePage() {
     return !isRestCell(raw) && !isAbsenceCell(raw);
   });
 
-  const shainsToday = snapshot.config.operators.filter((op) => op.roleType === 'SHAIN');
+  const shainsToday = shiftOperators.filter((op) => op.roleType === 'SHAIN');
 
-  const reservesToday = opsWorkingToday.filter(
+  const hsr8Areas = lineAreas.filter((area) => area.isHsr8);\n  const hsr8Assigned = hsr8Areas.reduce((count, area) => count + getOccupants(area.code).length, 0);\n\n  const reservesToday = opsWorkingToday.filter(
     (op) => baseAreaCode(month?.cells[op.id]?.[dayNum] ?? '') === 'CORINGA',
   );
 
@@ -373,7 +373,7 @@ export function HojePage() {
         <div className="rounded-2xl border border-cyan-200 bg-white p-4 dark:border-cyan-900 dark:bg-slate-900">
           <div className="mb-2 flex items-center justify-between">
             <AreaBadge code="CORINGA" compact />
-            <span className="text-xs font-bold">{reservesToday.length} reserva(s)</span>
+            <span className="text-xs font-bold">{reservesToday.length} Coringa(s)</span>
           </div>
           {reservesToday.length === 0 ? (
             <p className="text-sm text-slate-500">Nenhuma reserva planejada hoje.</p>
@@ -425,7 +425,7 @@ export function HojePage() {
         </div>
       </div>
 
-      {/* Golden rules warnings for the selected day */}
+      {activeShift === 'NIGHT' && (\n        <div className="rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-950 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-100">\n          Turno noturno ainda sem cadastro de operadores e escala. Os indicadores foram zerados para não exibir a equipe diurna.\n        </div>\n      )}\n\n      {/* Golden rules warnings for the selected day */}
       {ruleWarningsForDay.length > 0 && (
         <section className="rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-700 dark:bg-amber-950/50">
           <h2 className="mb-2 text-sm font-extrabold text-amber-950 dark:text-amber-100">
