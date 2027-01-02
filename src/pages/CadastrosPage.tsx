@@ -503,7 +503,7 @@ export function CadastrosPage() {
               <h3 className="font-bold">{snapshot.config.areas.some((a) => a.code === areaDraft.code) ? 'Editar posição' : 'Nova posição'}</h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <label className="text-xs font-semibold">Código
-                  <input value={areaDraft.code} onChange={(e) => setAreaDraft({ ...areaDraft, code: e.target.value.toUpperCase() })} maxLength={24} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900" />
+                  <input value={areaDraft.code} disabled={snapshot.config.areas.some((a) => a.code === areaDraft.code)} onChange={(e) => setAreaDraft({ ...areaDraft, code: e.target.value.toUpperCase() })} maxLength={24} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900" />
                 </label>
                 <label className="text-xs font-semibold">Descrição
                   <input value={areaDraft.description} onChange={(e) => setAreaDraft({ ...areaDraft, description: e.target.value })} maxLength={100} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:bg-slate-900" />
